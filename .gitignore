@@ -1,0 +1,10 @@
+# Nunca subir la clave de Groq (esté donde esté)
+secrets.toml
+.streamlit/
+
+# Entorno virtual y caché
+venv/
+__pycache__/
+
+# CSV original (92 MB, demasiado grande para GitHub). Se sube el .zip
+nuevo_leon_013.csv
