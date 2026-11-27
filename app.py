@@ -5,6 +5,7 @@ IA: Groq API con detección dinámica de modelo
 
 Ejecutar local:  streamlit run app.py
 """
+import altair as alt
 import joblib
 import pandas as pd
 import streamlit as st
@@ -117,22 +118,34 @@ with g1:
 
 with g2:
     st.subheader("% de horas con aire malo por mes (todas las estaciones)")
-    por_mes = datos.groupby("mes")["aire_malo"].mean().mul(100)
-    por_mes.index = [MESES[i - 1][:3] for i in por_mes.index]
-    st.bar_chart(por_mes.reindex([x[:3] for x in MESES]), y_label="% de horas", x_label="Mes")
+    por_mes = (datos.groupby("mes")["aire_malo"].mean().mul(100).round(1)
+               .rename("% de horas").reset_index())
+    por_mes["Mes"] = por_mes["mes"].map(lambda i: MESES[i - 1][:3])
+    # Altair con orden explícito: st.bar_chart ordena las etiquetas alfabéticamente (Abr, Ago, Dic...)
+    st.altair_chart(alt.Chart(por_mes).mark_bar().encode(
+        x=alt.X("Mes:N", sort=[m[:3] for m in MESES], axis=alt.Axis(labelAngle=0)),
+        y=alt.Y("% de horas:Q"),
+        tooltip=["Mes", "% de horas"]), width="stretch")
 
 g3, g4 = st.columns(2)
 with g3:
     st.subheader("¿Qué variables pesan más en el modelo?")
-    imp = pd.Series(paq["importancias"]).sort_values(ascending=False).mul(100)
-    imp.index = imp.index.str.replace("estacion_cod", "estación").str.replace("dia_semana", "día semana")
-    st.bar_chart(imp, y_label="Importancia (%)", horizontal=True)
+    imp = (pd.Series(paq["importancias"]).mul(100).round(1)
+           .rename("Importancia (%)").rename_axis("Variable").reset_index())
+    imp["Variable"] = imp["Variable"].replace({"estacion_cod": "estación", "dia_semana": "día semana"})
+    st.altair_chart(alt.Chart(imp).mark_bar().encode(
+        x=alt.X("Importancia (%):Q"),
+        y=alt.Y("Variable:N", sort="-x", title=None),
+        tooltip=["Variable", "Importancia (%)"]), width="stretch")
 
 with g4:
     st.subheader("Ranking de estaciones (% horas malas)")
-    rank = (datos.groupby("estacion")["aire_malo"].mean().mul(100)
-            .sort_values(ascending=False).round(1))
-    st.bar_chart(rank, y_label="% de horas", horizontal=True)
+    rank = (datos.groupby("estacion")["aire_malo"].mean().mul(100).round(1)
+            .rename("% de horas").rename_axis("Estación").reset_index())
+    st.altair_chart(alt.Chart(rank).mark_bar().encode(
+        x=alt.X("% de horas:Q"),
+        y=alt.Y("Estación:N", sort="-x", title=None),
+        tooltip=["Estación", "% de horas"]), width="stretch")
 
 # ------------------------------------------------------------------
 # Groq API: recomendaciones estratégicas
